@@ -1,0 +1,67 @@
+configfile: "config.yaml"
+
+rule all:
+    input:
+        expand("results/{sample}/multiomic_report.json", sample=config["samples"]),
+        expand("results/{sample}/radar_plot.png", sample=config["samples"])
+
+rule rna_qc:
+    input:
+        bam=lambda wildcards: config["samples"][wildcards.sample].get("rna_bam")
+    output:
+        json="results/{sample}/rna_qc.json",
+        plot="results/{sample}/rna_fragmentation_plot.png"
+    conda:
+        "envs/ffpe.yaml"
+    shell:
+        """
+        ffpe-qc rna -i {input.bam} -o {output.json} --plot-output {output.plot}
+        """
+
+rule dna_qc:
+    input:
+        vcf=lambda wildcards: config["samples"][wildcards.sample].get("dna_vcf")
+    output:
+        json="results/{sample}/dna_qc.json",
+        plot="results/{sample}/dna_deamination_plot.png"
+    conda:
+        "envs/ffpe.yaml"
+    shell:
+        """
+        ffpe-qc dna -i {input.vcf} -o {output.json} --plot-output {output.plot}
+        """
+
+rule proteomics_qc:
+    input:
+        txt=lambda wildcards: config["samples"][wildcards.sample].get("proteomics_txt")
+    output:
+        json="results/{sample}/proteomics_qc.json"
+    conda:
+        "envs/ffpe.yaml"
+    shell:
+        """
+        ffpe-qc proteomics -i {input.txt} -o {output.json}
+        """
+
+rule multiomic_integration:
+    input:
+        rna="results/{sample}/rna_qc.json",
+        dna="results/{sample}/dna_qc.json",
+        proteomics="results/{sample}/proteomics_qc.json"
+    output:
+        json="results/{sample}/multiomic_report.json",
+        radar="results/{sample}/radar_plot.png"
+    conda:
+        "envs/ffpe.yaml"
+    script:
+        "scripts/integrate_multiomic.py"
+
+rule generate_summary:
+    input:
+        reports=expand("results/{sample}/multiomic_report.json", sample=config["samples"])
+    output:
+        html="results/summary_report.html"
+    conda:
+        "envs/ffpe.yaml"
+    script:
+        "scripts/generate_summary.py"

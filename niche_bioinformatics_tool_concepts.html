@@ -1,0 +1,242 @@
+
+<style>
+*{box-sizing:border-box}
+.tc-wrap{padding:1rem 0}
+.cat-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.cat-tab{font-size:11px;font-weight:500;padding:5px 12px;border-radius:999px;border:0.5px solid var(--color-border-secondary);color:var(--color-text-secondary);cursor:pointer;background:transparent;transition:all .15s}
+.cat-tab.on{border-color:var(--color-border-primary);color:var(--color-text-primary);background:var(--color-background-primary)}
+.tool-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tool-card{border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-lg);padding:14px 16px;cursor:pointer;background:var(--color-background-secondary);transition:all .15s;position:relative}
+.tool-card:hover{border-color:var(--color-border-primary);background:var(--color-background-primary)}
+.tool-card.open{border-color:var(--color-border-primary);background:var(--color-background-primary)}
+.tc-cat{font-size:10px;font-weight:500;letter-spacing:.04em;margin-bottom:6px}
+.tc-name{font-size:13px;font-weight:500;color:var(--color-text-primary);line-height:1.4;margin-bottom:4px}
+.tc-tagline{font-size:11px;color:var(--color-text-secondary);line-height:1.5}
+.tc-type{position:absolute;top:12px;right:12px;font-size:9px;padding:2px 7px;border-radius:999px;font-weight:500}
+.type-web{background:#EEEDFE;color:#3C3489}
+.type-db{background:#E1F5EE;color:#085041}
+.type-cli{background:#FAEEDA;color:#633806}
+.type-lib{background:#FAECE7;color:#712B13}
+.type-app{background:#E6F1FB;color:#0C447C}
+.expand{overflow:hidden;max-height:0;transition:max-height .3s ease}
+.expand.open{max-height:1000px}
+.expand-inner{padding:12px 0 4px}
+.ex-sec{margin-bottom:10px}
+.ex-label{font-size:10px;font-weight:500;color:var(--color-text-secondary);letter-spacing:.04em;margin-bottom:4px;text-transform:uppercase}
+.ex-body{font-size:12px;color:var(--color-text-primary);line-height:1.65}
+.gap-list{margin:0;padding-left:0;list-style:none}
+.gap-list li{font-size:12px;color:var(--color-text-primary);line-height:1.6;padding-left:12px;position:relative;margin-bottom:3px}
+.gap-list li::before{content:"▸";position:absolute;left:0;color:#D85A30;font-size:10px;top:2px}
+.stack-pills{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.sp{font-size:10px;padding:2px 8px;border-radius:999px;border:0.5px solid var(--color-border-secondary);color:var(--color-text-secondary)}
+.novelty-bar{display:flex;align-items:center;gap:8px;margin-top:4px}
+.nbar{height:5px;border-radius:999px;background:var(--color-border-tertiary);flex:1;overflow:hidden}
+.nfill{height:100%;border-radius:999px;background:#1D9E75}
+.nlabel{font-size:10px;color:var(--color-text-secondary);min-width:80px}
+</style>
+
+<div class="tc-wrap">
+<div class="cat-tabs" id="cats"></div>
+<div class="tool-grid" id="grid"></div>
+</div>
+
+<script>
+const tools=[
+  {
+    id:0,cat:"Structural Bioinformatics",catColor:"#534AB7",
+    name:"MutPocket — mutation-induced cryptic pocket tracker",
+    tagline:"Maps how missense mutations in cancer driver proteins open/close druggable cryptic pockets",
+    type:"web",typeLabel:"Web tool",
+    exists:"CryptoBank & PocketMiner predict pockets from static structures. No tool maps mutation → conformational shift → new pocket appearance specifically for cancer driver proteins (ESR1, HER2, PIK3CA, TP53).",
+    what:"Takes a cancer driver protein + somatic mutation list (e.g. ESR1 D538G in ER+ breast cancer), runs ensemble pocket scoring across AlphaFold2 vs mutant models, and reports delta-druggability scores — showing which mutations open new cryptic pockets absent in the wildtype.",
+    gaps:["No existing tool links somatic mutation identity to cryptic pocket emergence in one pipeline","CryptoBank is pan-proteome; no cancer-mutation-specific workflow exists","AlphaFold2 multimer + pocket tools are not integrated for mutant vs WT comparison"],
+    stack:["AlphaFold2","FPocket","MDpocket","Python Flask","ClinVar/COSMIC"],
+    novelty:82
+  },
+  {
+    id:1,cat:"Structural Bioinformatics",catColor:"#534AB7",
+    name:"RNA3DPocket — RNA tertiary structure druggability scorer",
+    tagline:"First dedicated small-molecule docking scorer calibrated for RNA 3D structures",
+    type:"cli",typeLabel:"CLI + Library",
+    exists:"AutoDock-GPU and Glide use protein-calibrated scoring functions for RNA docking — no RNA-specific scoring function exists. RNApdbee finds pockets but doesn't score druggability. Massive gap between RNA structure prediction (RhoFold+) and actual drug candidate ranking.",
+    what:"A scoring function trained on known RNA-small molecule co-crystal structures (RNArchitecture DB, PDB) using shape complementarity, hydrogen-bond pattern, and electrostatic potential features specific to RNA grooves (major/minor). Outputs druggability index per RNA pocket.",
+    gaps:["No RNA-specific docking scoring function — protein functions are repurposed improperly","RNArchitecture has <400 RNA-ligand structures; model must handle low data","Distinction between functional RNA pockets (splice sites, riboswitch aptamers) and off-target pockets is not automated"],
+    stack:["Python","RDKit","RhoFold+","RNApdbee","PDB RNA-ligand structures","sklearn"],
+    novelty:91
+  },
+  {
+    id:2,cat:"Cancer Genomics",catColor:"#3B8BD4",
+    name:"SigDrug — mutational signature to drug sensitivity mapper",
+    tagline:"Connects COSMIC mutational signatures directly to drug sensitivity predictions via GDSC/CCLE",
+    type:"web",typeLabel:"Web tool",
+    exists:"SigProfiler fits signatures. GDSC links mutations to drug sensitivity. But NO tool takes a patient's signature profile → decomposes into biological processes → links to targetable pathways → predicts drug sensitivity in one integrated workflow. Researchers manually bridge three separate databases.",
+    what:"Input: VCF or MAF file. Output: (1) signature decomposition, (2) inferred mutagenic process (APOBEC, HRD, MMR defect), (3) linked biological pathway, (4) ranked drug sensitivity predictions from GDSC pharmacogenomics. Especially designed for BRCA/TNBC where SBS3 (HRD) = PARP inhibitor sensitivity.",
+    gaps:["Signature-to-drug-sensitivity link is not automated in any single tool","GDSC drug response data is cell-line-based; tissue specificity filtering is absent","Unknown signatures confound decomposition — SigProfilerAssignment still underfits"],
+    stack:["SigProfilerAssignment","GDSC API","CCLE DepMap","R Shiny","ggplot2"],
+    novelty:78
+  },
+  {
+    id:3,cat:"Cancer Genomics",catColor:"#3B8BD4",
+    name:"CloneSpatial — clonal evolution × spatial transcriptomics integrator",
+    tagline:"Maps tumor clone phylogenies onto spatial tissue coordinates with mutational context",
+    type:"web",typeLabel:"Web tool",
+    exists:"E-scape visualizes clonal evolution (TimeScape/MapScape). Tumoroscope infers clone locations. But no tool integrates: (1) phylogenetic clone tree + (2) spatial VAF mapping + (3) overlaid mutational signatures per clone + (4) TME cell composition in the same clone region. All done separately.",
+    what:"Accepts WES/WGS (for clones + VAF), spatial transcriptomics (for cell composition), and histology image as inputs. Outputs an interactive tissue map where each region is color-coded by dominant clone, with a linked phylogenetic tree, mutational signature breakdown per clone, and TME cell-type overlay.",
+    gaps:["No tool integrates clone phylogeny + spatial omics + TME in one view","Clone deconvolution at spatial resolution remains statistically unstable","FFPE-derived WES has variable quality; spatial and genomic data often come from different tissue sections"],
+    stack:["R/Bioconductor","Seurat","SIGNALS/PyClone-VI","D3.js","CIBERSORTx"],
+    novelty:88
+  },
+  {
+    id:4,cat:"Multi-omics",catColor:"#1D9E75",
+    name:"BlockImpute — block-wise missing multi-omic imputation engine",
+    tagline:"Handles entire missing omic layers (not just individual values) using cross-omic structure",
+    type:"lib",typeLabel:"R/Python Library",
+    exists:"Most imputation tools (MICE, KNN, missForest) handle missing values within one omic. Block-wise missing data — where an entire omic layer (e.g. proteomics) is missing for a patient cohort — is unsolved. The bwm R package (2024) addresses this statistically but has no usable implementation with multi-omic context awareness.",
+    what:"Library that detects block-wise missing patterns across a multi-omic dataset, infers cross-omic correlation structure from complete samples, and imputes missing blocks using graph-regularized matrix factorization — preserving known pathway and co-expression structure as regularization priors.",
+    gaps:["bwm package requires same-batch complete samples to learn imputation — not always available","No tool uses prior biological knowledge (pathway databases) as imputation regularizers","Performance degrades when >60% of samples have the missing omic block"],
+    stack:["R/Python","MOFA+","GloVe-style graph embeddings","KEGG/Reactome priors","pytorch"],
+    novelty:85
+  },
+  {
+    id:5,cat:"Multi-omics",catColor:"#1D9E75",
+    name:"KinaseFlow — phosphosite rewiring simulator for cancer subtypes",
+    tagline:"Simulates kinase inhibition cascades through subtype-specific co-phosphorylation networks",
+    type:"web",typeLabel:"Web + DB",
+    exists:"Co-phosphorylation networks in breast cancer subtypes were described (2020 biorxiv). PTMNavigator overlays PTM data on pathways. But NO tool lets you simulate: 'If I inhibit CDK4/6 in Luminal B, which downstream phosphosites get dephosphorylated, and does this create feedback via compensatory kinases?' — a perturbation simulator.",
+    what:"Builds subtype-specific kinase-substrate networks from CPTAC breast cancer phosphoproteomics. User selects a kinase inhibitor target + cancer subtype. Tool propagates the inhibition signal through the network using a Boolean or ODE model, returns ranked list of affected phosphosites, predicted compensatory kinase activation, and links to known drugs hitting the compensation nodes.",
+    gaps:["CPTAC phosphoproteomics has limited patient samples per subtype (n<100)","Kinase-substrate relationships in PhosphoSitePlus are incomplete — ~40% of phosphosites are orphan","ODE parameterization without individual kinetic data is speculative; Boolean models are crude approximations"],
+    stack:["CPTAC BRCA proteomics","PhosphoSitePlus","BoolNet/libRoadRunner","D3.js","Flask"],
+    novelty:87
+  },
+  {
+    id:6,cat:"Liquid Biopsy",catColor:"#D85A30",
+    name:"ExoSortML — exosomal miRNA cargo sorting predictor",
+    tagline:"Predicts which miRNAs get packaged into exosomes vs retained in cells using sequence features",
+    type:"web",typeLabel:"Web tool",
+    exists:"miRNA differential expression tools are abundant. But NO tool predicts why a specific miRNA ends up in exosomes vs stays in cells. Sorting motifs (GGAG, CCCU, UGAG) were characterized by Villarroya-Beltri et al 2013 but never built into a computational predictor. Cargo sorting is entirely empirical.",
+    what:"Input: miRNA sequence list (or mature miRNA IDs). Output: (1) predicted exosomal enrichment score using sequence motif features + hnRNP binding affinity + secondary structure accessibility; (2) ranked list of miRNAs most likely to appear in serum exosomes; (3) tissue-of-origin estimate based on expression in ExoCarta database. Designed for liquid biopsy panel design.",
+    gaps:["Only ~20 validated sorting motifs exist; model must generalize from sparse experimental data","Sorting efficiency varies by cell type and stress conditions — no cell-type-specific model exists","Competitive binding between multiple hnRNPs for the same motif is not modeled"],
+    stack:["ExoCarta DB","ViennaRNA","scikit-learn","miRBase","hnRNPA2B1 binding affinity data"],
+    novelty:93
+  },
+  {
+    id:7,cat:"Liquid Biopsy",catColor:"#D85A30",
+    name:"cfDNA FragMap — fragment length pattern classifier for BRCA subtype detection",
+    tagline:"Uses cfDNA fragmentation pattern (not mutations) to classify breast cancer subtypes from plasma",
+    type:"web",typeLabel:"Web tool",
+    exists:"cfDNA fragment length patterns differ between tumor subtypes because nucleosome positioning varies with chromatin state. DELFI (Cristiano et al 2019) showed genome-wide fragmentomics works for cancer detection. But NO tool specializes in BRCA subtype classification (Luminal A/B, HER2+, TNBC) using fragmentation + nucleosome occupancy patterns — only pan-cancer detection exists.",
+    what:"Takes cfDNA WGS BAM/CRAM. Extracts fragment length distributions across 5Mb genomic bins. Correlates with ATAC-seq open chromatin profiles from each BRCA subtype (used as reference). ML classifier outputs subtype probabilities + confidence. Also reports top discriminating genomic regions (potential biomarker windows).",
+    gaps:["Requires low-pass WGS (~1x) — cost barrier for clinical translation","Cfiltration (cfDNA from non-cancer cells) dilutes signal; no correction method is validated","Reference ATAC-seq profiles are from cell lines, not matched primary tumor/cfDNA pairs"],
+    stack:["samtools","deeptools","DELFI framework","Seurat ATAC","scikit-learn","ggplot2"],
+    novelty:86
+  },
+  {
+    id:8,cat:"Pharmacogenomics",catColor:"#BA7517",
+    name:"IndiaRx — South Asian PGx-aware chemotherapy dosing simulator",
+    tagline:"Population-specific pharmacokinetic simulation for breast cancer chemotherapy in Indian patients",
+    type:"web",typeLabel:"Web tool",
+    exists:"CPIC guidelines are European-ancestry-centric. PharmGKB has sparse South Asian data. No tool simulates individual chemotherapy AUC distributions using South Asian-specific CYP2B6/CYP3A4/ABCB1 allele frequencies + Indian genetic variation data (IndiGen cohort). No PGx dosing tool exists for this population.",
+    what:"Input: patient genotype (from VCF or manual star allele entry for CYP2B6, CYP2C8, CYP3A4/5, ABCB1, GSTM1). Drug selection: cyclophosphamide, paclitaxel, doxorubicin. Tool runs 10,000-sample Monte Carlo PK simulation using South Asian population parameters, returns predicted Cmax and AUC distributions, toxicity risk tier, and dose-adjustment recommendation. Indian allele frequencies from IndiGen + gnomAD South Asian.",
+    gaps:["IndiGen has <1500 individuals — rare allele frequencies unreliable","PK parameters are from Western datasets; Indian-specific PK data is near-absent","Gene-gene PK interaction (e.g. CYP2C8 × ABCB1) adds unmodeled variability"],
+    stack:["mrgsolve (R)","IndiGen frequency data","gnomAD v3.1 SAS","PharmVar","CPIC API","Shiny"],
+    novelty:89
+  },
+  {
+    id:9,cat:"Spatial Omics",catColor:"#533AB5",
+    name:"SpatialImmune — quantitative immune exclusion zone mapper",
+    tagline:"Defines and scores immune exclusion boundaries in tumors from spatial transcriptomics",
+    type:"cli",typeLabel:"CLI + R package",
+    exists:"Tools like StereoSiTE and spatialGE analyze TME. But 'immune exclusion' — the zone around a tumor core where immune cells exist but cannot penetrate — has no quantitative spatial measure. Pathologists eyeball it. No computational tool maps: (1) immune cell spatial density gradient, (2) exclusion zone width, (3) correlating stromal barrier genes (FAP, POSTN, COL11A1) in that zone.",
+    what:"Takes Visium/MERFISH spatial transcriptomics data + tumor region annotation. For each tumor, computes: (a) radial immune density curve from tumor edge inward, (b) exclusion zone width (the inflection point of immune density drop), (c) barrier gene expression in the exclusion zone, (d) correlation of zone width with clinical variables (pCR, OS). Outputs a per-patient 'exclusion score' for immunotherapy response prediction.",
+    gaps:["Tumor boundary delineation requires manual annotation or pathologist-AI collaboration","Visium resolution (55μm spots) blurs immune cell signals in thin exclusion zones","Single-slide analysis misses 3D immune exclusion geometry"],
+    stack:["Seurat","spatialDE","SpatialExperiment (Bioconductor)","ggplot2","Python scikit-image"],
+    novelty:84
+  },
+  {
+    id:10,cat:"Spatial Omics",catColor:"#533AB5",
+    name:"FFPE-OmicsQC — FFPE artifact detector for multi-omic pipelines",
+    tagline:"Flags and corrects FFPE-specific degradation artifacts across RNA, protein, and DNA data simultaneously",
+    type:"lib",typeLabel:"Python Library",
+    exists:"Most bioinformatic tools assume fresh-frozen input. FFPE (formalin-fixed paraffin-embedded) tissue — the gold standard in clinical archives and most hospital biobanks — introduces RNA fragmentation, C→T deamination artifacts, cross-linked proteins, and batch effects. Tools handle one modality at a time (FastQC for RNA, some VariantQC tools for DNA). NO tool performs multi-omic FFPE quality assessment and correction in a unified pipeline.",
+    what:"Takes multi-omic input from FFPE tissue (RNA-seq, WES/WGS, proteomics). Runs: (1) fragment length distribution check (RNA FFPE degradation flag), (2) C→T deamination rate at trinucleotide context (DNA artifact flag, separate from SBS1/SBS5), (3) cross-link correction score for MS-based proteomics (missed cleavage rate at KR sites), (4) outputs per-sample FFPE quality score + recommended exclusion threshold.",
+    gaps:["No gold-standard FFPE degradation reference dataset across all three omic modalities exists","C→T deamination pattern overlaps with APOBEC signature (SBS2) — distinction is non-trivial","Cross-link correction for proteomics requires empirical calibration per tissue type"],
+    stack:["Python","FastQC API","SigProfilerExtractor","pyOpenMS","Snakemake"],
+    novelty:80
+  },
+  {
+    id:11,cat:"Cancer Genomics",catColor:"#3B8BD4",
+    name:"SplicePocket — alternative splicing-induced neoepitope and pocket predictor",
+    tagline:"Identifies tumor-specific splice isoforms that create novel protein domains and druggable pockets",
+    type:"web",typeLabel:"Web + DB",
+    exists:"Neoantigen predictors (NetMHC, pVACtools) focus on point mutation-derived neoantigens. Alternative splicing creates novel junctions producing entirely new protein sequences not present in normal cells — but NO tool simultaneously: (1) identifies tumor-specific splice junctions, (2) translates junction-spanning sequences to protein, (3) predicts if the resulting novel domain has a druggable pocket or MHC-binding neoepitope. Completely siloed.",
+    what:"Pipeline: RNA-seq (tumor + normal) → rMATS/MAJIQ differential splicing → junction-spanning peptide translation → FPocket (structure predicted via ESMfold) → druggability score; simultaneously → NetMHC-pan neoepitope scoring. Outputs a ranked table of tumor-specific splice events scored for both drug pocket potential AND immunogenicity — dual output for drug + immunotherapy design.",
+    gaps:["rMATS junction detection requires high read depth (>100M reads) for reliable detection","Short peptides spanning novel junctions may misfold or be disordered — pocket prediction unreliable","No database of validated splicing-derived pockets or neoepitopes exists for benchmarking"],
+    stack:["rMATS","MAJIQ","ESMfold","FPocket","NetMHCpan-4.1","BioPython","Snakemake"],
+    novelty:90
+  }
+];
+
+const cats=["All",...[...new Set(tools.map(t=>t.cat))]];
+let activeCat="All";
+let openId=-1;
+
+function typeClass(t){
+  return{web:"type-web",db:"type-db",cli:"type-cli",lib:"type-lib",app:"type-app"}[t]||"type-web";
+}
+
+function render(){
+  const filtered=activeCat==="All"?tools:tools.filter(t=>t.cat===activeCat);
+  document.getElementById("grid").innerHTML=filtered.map(t=>`
+    <div class="tool-card${openId===t.id?" open":""}" id="tc-${t.id}" onclick="toggle(${t.id})">
+      <span class="tc-type ${typeClass(t.type)}">${t.typeLabel}</span>
+      <div class="tc-cat" style="color:${t.catColor}">${t.cat}</div>
+      <div class="tc-name">${t.name}</div>
+      <div class="tc-tagline">${t.tagline}</div>
+      <div class="expand${openId===t.id?" open":""}" id="exp-${t.id}">
+        <div class="expand-inner">
+          <div class="ex-sec">
+            <div class="ex-label">Why it doesn't exist yet</div>
+            <div class="ex-body">${t.exists}</div>
+          </div>
+          <div class="ex-sec">
+            <div class="ex-label">What it does</div>
+            <div class="ex-body">${t.what}</div>
+          </div>
+          <div class="ex-sec">
+            <div class="ex-label">Key gaps it fills</div>
+            <ul class="gap-list">${t.gaps.map(g=>`<li>${g}</li>`).join("")}</ul>
+          </div>
+          <div class="ex-sec">
+            <div class="ex-label">Novelty score</div>
+            <div class="novelty-bar">
+              <span class="nlabel" style="color:var(--color-text-secondary)">vs existing tools</span>
+              <div class="nbar"><div class="nfill" style="width:${t.novelty}%"></div></div>
+              <span style="font-size:11px;color:var(--color-text-secondary)">${t.novelty}%</span>
+            </div>
+          </div>
+          <div class="ex-sec">
+            <div class="ex-label">Tech stack / dependencies</div>
+            <div class="stack-pills">${t.stack.map(s=>`<span class="sp">${s}</span>`).join("")}</div>
+          </div>
+        </div>
+      </div>
+    </div>`).join("");
+}
+
+function toggle(id){
+  openId=openId===id?-1:id;
+  render();
+}
+
+function renderCats(){
+  document.getElementById("cats").innerHTML=cats.map(c=>`
+    <button class="cat-tab${activeCat===c?" on":""}" onclick="setcat('${c}')">${c}</button>`).join("");
+}
+
+function setcat(c){
+  activeCat=c;openId=-1;
+  renderCats();render();
+}
+
+renderCats();render();
+</script>

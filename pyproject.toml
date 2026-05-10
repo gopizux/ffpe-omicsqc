@@ -1,0 +1,53 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ffpe-omicsqc"
+version = "1.0.0"
+authors = [
+  { name="Niche Bioinformatics Tools" }
+]
+description = "FFPE Artifact Detector for Multi-Omic Pipelines"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.8"
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+]
+
+dependencies = []
+
+[project.optional-dependencies]
+bam = ["pysam>=0.19"]
+proteomics = ["pyopenms>=2.8"]
+viz = ["matplotlib>=3.5", "seaborn>=0.12"]
+dev = ["pytest>=7.0", "pytest-cov>=4.0", "ruff>=0.1"]
+full = ["pysam>=0.19", "pyopenms>=2.8", "matplotlib>=3.5", "seaborn>=0.12", "snakemake>=7.0"]
+
+[project.scripts]
+ffpe-qc = "ffpe_omicsqc.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["ffpe_omicsqc*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py38"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "C4"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]

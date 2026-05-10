@@ -1,0 +1,13 @@
+samples:
+  sample_001:
+    rna_bam: "data/sample_001_rna.bam"
+    dna_vcf: "data/sample_001_dna.vcf.gz"
+    proteomics_txt: "data/sample_001_proteomics.txt"
+  sample_002:
+    rna_bam: "data/sample_002_rna.bam"
+    dna_vcf: "data/sample_002_dna.vcf.gz"
+
+multiomic_weights:
+  rna: 0.35
+  dna: 0.35
+  proteomics: 0.30
