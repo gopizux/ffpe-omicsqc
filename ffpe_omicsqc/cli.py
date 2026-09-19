@@ -1,131 +1,81 @@
-import sys
+"""Command-line interface."""
+
 import argparse
 import json
+from dataclasses import asdict
+from pathlib import Path
 
-from .core import recommend_exclusion
-from .rna import RNAQC
 from .dna import DNAQC
-from .proteomics import ProteomicsQC
 from .multiomic import MultiomicQC
+from .proteomics import ProteomicsQC
+from .rna import RNAQC
 
 
-def main():
-    parser = argparse.ArgumentParser(
-        description="FFPE-OmicsQC - FFPE Artifact Detector for Multi-Omic Pipelines",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="""
-Examples:
-  ffpe-qc rna --bam sample_rna.bam -o rna_report.json
-  ffpe-qc dna --vcf sample_dna.vcf -o dna_report.json
-  ffpe-qc multi --bam rna.bam --vcf dna.vcf -o report.json
-        """,
-    )
+def _write(value, output):
+    text = value.to_json() if hasattr(value, "to_json") else json.dumps(asdict(value), indent=2)
+    if output:
+        Path(output).write_text(text + "\n", encoding="utf-8")
+    else:
+        print(text)
 
-    subparsers = parser.add_subparsers(dest="command", help="Available commands")
 
-    rna_parser = subparsers.add_parser("rna", help="RNA-seq FFPE QC")
-    rna_parser.add_argument("--bam", help="Input BAM file")
-    rna_parser.add_argument("--sample-id", default="rna_sample", help="Sample ID")
-    rna_parser.add_argument("-o", "--output", help="Output JSON file")
+def _score(value):
+    for name in ("fragmentation_score", "deamination_score"):
+        if hasattr(value, name):
+            return float(getattr(value, name))
+    return 100.0 * (1.0 - min(1.0, value.missed_cleavage_rate))
 
-    dna_parser = subparsers.add_parser("dna", help="DNA-seq FFPE QC")
-    dna_parser.add_argument("--vcf", help="Input VCF file")
-    dna_parser.add_argument("--fasta", help="Reference FASTA for trinucleotide context")
-    dna_parser.add_argument("--sample-id", default="dna_sample", help="Sample ID")
-    dna_parser.add_argument("-o", "--output", help="Output JSON file")
 
-    prot_parser = subparsers.add_parser("proteomics", help="Proteomics FFPE QC")
-    prot_parser.add_argument("--mzml", help="Input mzML file")
-    prot_parser.add_argument("--sample-id", default="prot_sample", help="Sample ID")
-    prot_parser.add_argument("-o", "--output", help="Output JSON file")
+def build_parser():
+    p = argparse.ArgumentParser(description="Research-only FFPE omics QC (unvalidated heuristics)")
+    s = p.add_subparsers(dest="command", required=True)
+    r = s.add_parser("rna")
+    r.add_argument("--bam", required=True)
+    r.add_argument("--sample-id")
+    r.add_argument("-o", "--output")
+    d = s.add_parser("dna")
+    d.add_argument("--vcf", required=True)
+    d.add_argument("--fasta")
+    d.add_argument("--sample-id")
+    d.add_argument("-o", "--output")
+    x = s.add_parser("proteomics")
+    x.add_argument("--peptides", required=True)
+    x.add_argument("--sequence-column", default="sequence")
+    x.add_argument("--sample-id")
+    x.add_argument("-o", "--output")
+    m = s.add_parser("multi")
+    m.add_argument("--rna-bam")
+    m.add_argument("--dna-vcf")
+    m.add_argument("--dna-fasta")
+    m.add_argument("--peptides")
+    m.add_argument("--sequence-column", default="sequence")
+    m.add_argument("--sample-id", default="multiomic_sample")
+    m.add_argument("--threshold", type=float, default=50)
+    m.add_argument("-o", "--output")
+    return p
 
-    multi_parser = subparsers.add_parser("multi", help="Multi-omic integrated QC")
-    multi_parser.add_argument("--bam", help="RNA BAM file")
-    multi_parser.add_argument("--vcf", help="DNA VCF file")
-    multi_parser.add_argument("--mzml", help="Proteomics mzML file")
-    multi_parser.add_argument("--sample-id", default="multi_sample", help="Sample ID")
-    multi_parser.add_argument("--threshold", type=float, default=50.0, help="Exclusion threshold")
-    multi_parser.add_argument("-o", "--output", help="Output JSON file")
 
-    args = parser.parse_args()
-
-    if args.command is None:
-        parser.print_help()
-        sys.exit(0)
-
-    result = None
-
-    if args.command == "rna":
-        qc = RNAQC(args.bam, sample_id=args.sample_id)
-        result = qc.run()
-        print(f"\n=== RNA FFPE QC Results ===")
-        print(f"Sample: {args.sample_id}")
-        print(f"Fragmentation Score: {result.fragmentation_score:.1f}")
-        print(f"Median Insert Size: {result.median_insert_size}")
-        print(f"Quality Tier: {result.quality_tier}")
-        print(f"Flags: {result.flags}")
-        print(f"Recommendation: {result.recommendation}")
-
-    elif args.command == "dna":
-        qc = DNAQC(args.vcf, fasta_ref=args.fasta, sample_id=args.sample_id)
-        result = qc.run()
-        print(f"\n=== DNA FFPE QC Results ===")
-        print(f"Sample: {args.sample_id}")
-        print(f"Deamination Score: {result.deamination_score:.1f}")
-        print(f"C→T Transition Ratio: {result.ct_transition_ratio:.3f}")
-        print(f"Artifact Probability: {result.artifact_probability:.2f}")
-        print(f"Is FFPE Artifact: {result.is_artifact}")
-        print(f"Quality Tier: {result.quality_tier}")
-        print(f"Flags: {result.flags}")
-        print(f"Recommendation: {result.recommendation}")
-
-    elif args.command == "proteomics":
-        qc = ProteomicsQC(args.mzml, sample_id=args.sample_id)
-        result = qc.run()
-        print(f"\n=== Proteomics FFPE QC Results ===")
-        print(f"Sample: {args.sample_id}")
-        print(f"Missed Cleavage Rate: {result.missed_cleavage_rate:.2f}")
-        print(f"Cross-Link Score: {result.cross_link_score:.1f}")
-        print(f"Quality Tier: {result.quality_tier}")
-        print(f"Flags: {result.flags}")
-        print(f"Recommendation: {result.recommendation}")
-
-    elif args.command == "multi":
-        if not any([args.bam, args.vcf, args.mzml]):
-            print("Error: At least one modality (--bam, --vcf, or --mzml) must be provided")
-            print("\nExample:")
-            print("  ffpe-qc multi --sample-id TEST_001 --bam data/rna.bam")
-            sys.exit(1)
-
-        qc = MultiomicQC(
-            rna_bam=args.bam,
-            dna_vcf=args.vcf,
-            proteomics_mzml=args.mzml,
-            sample_id=args.sample_id,
-            exclusion_threshold=args.threshold,
-        )
-        result = qc.run()
-        print(f"\n=== Multi-Omic FFPE QC Report ===")
-        print(f"Sample: {result.sample_id}")
-        print(f"Overall Score: {result.overall_score:.1f}/100")
-        print(f"Quality Tier: {result.quality_tier}")
-        print(f"Per Modality Scores: {result.per_modality_scores}")
-        print(f"Flags: {result.all_flags}")
-        print(f"\nRecommendations:")
-        for rec in result.recommendations:
-            print(f"  - {rec}")
-        print(f"\nPasses Threshold ({args.threshold}): {result.passes_threshold}")
-
-    if args.output and result:
-        with open(args.output, "w") as f:
-            if hasattr(result, "to_json"):
-                f.write(result.to_json())
-            elif hasattr(result, "to_dict"):
-                json.dump(result.to_dict(), f, indent=2)
-        print(f"\nResults written to: {args.output}")
-
-    return 0
+def main(argv=None):
+    a = build_parser().parse_args(argv)
+    if a.command == "rna":
+        result = RNAQC(a.bam, a.sample_id).run()
+    elif a.command == "dna":
+        result = DNAQC(a.vcf, a.fasta, a.sample_id).run()
+    elif a.command == "proteomics":
+        result = ProteomicsQC(a.peptides, a.sample_id, a.sequence_column).run()
+    else:
+        scores = {}
+        if a.rna_bam:
+            scores["rna"] = _score(RNAQC(a.rna_bam, a.sample_id).run())
+        if a.dna_vcf:
+            scores["dna"] = _score(DNAQC(a.dna_vcf, a.dna_fasta, a.sample_id).run())
+        if a.peptides:
+            scores["proteomics"] = _score(
+                ProteomicsQC(a.peptides, a.sample_id, a.sequence_column).run()
+            )
+        result = MultiomicQC(scores, a.sample_id, a.threshold).run()
+    _write(result, a.output)
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()
